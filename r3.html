@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ROUND-1</title>
+  <style>
+    body {
+      background-color: #979bb3;
+      display: grid;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      font-family: Arial, sans-serif;
+  
+}
+
+
+    .wrap {
+      width: min(400px, 90vw);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding: 20px;
+      background: ;
+      border-radius: 12px;
+      text-align: center;
+      position: relative;
+      z-index: 1;
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: 1.8rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .cell {
+      aspect-ratio: 1 / 1;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      font-weight: bold;
+      font-size: 20px;
+      background: #1f2a58;
+      border: 1px solid #333;
+      cursor: pointer;
+      color: #e7ecff;
+      transition: 0.2s;
+    }
+
+    .cell:hover {
+      filter: brightness(1.1);
+    }
+
+    .cell.disabled {
+      pointer-events: none;
+      opacity: 0.6;
+    }
+
+    .cell.win {
+      background: #1faa70;
+      color: #fff;
+    }
+
+    .cell.lose {
+      background: #ff5d5d;
+      color: #fff;
+    }
+
+    .cell.reveal {
+      box-shadow: 0 0 10px 4px #edfa04;
+    }
+
+    .msg {
+      font-weight: bold;
+      min-height: 1.5em;
+      font-size: 1.1rem;
+    }
+
+    .btn-reset {
+      margin-top: 10px;
+      padding: 10px 20px;
+      background: #2f3c82;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      transition: background 0.2s;
+    }
+
+    .btn-reset:hover {
+      background: #3f4da2;
+    }
+
+    canvas#confettiCanvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="confettiCanvas"></canvas>
+  <div class="wrap">
+    <h1>✨LUCKY CHARMS✨</h1>
+    <div class="msg" id="message">Pick a box — game ends after one click.</div>
+    <div class="grid" id="grid"></div>
+    <button class="btn-reset" id="resetBtn" style="display:none;">Play Again</button>
+  </div>
+
+  <script>
+    const grid = document.getElementById('grid');
+    const message = document.getElementById('message');
+    const resetBtn = document.getElementById('resetBtn');
+    const cells = [];
+    let assumed = new Set();
+    let gameOver = false;
+
+    const canvas = document.getElementById("confettiCanvas");
+    const ctx = canvas.getContext("2d");
+    let confetti = [];
+    let W, H;
+
+    function resizeCanvas() {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function createCells() {
+      grid.innerHTML = '';
+      cells.length = 0;
+      for (let i = 0; i < 9; i++) {
+        const btn = document.createElement('button');
+        btn.className = 'cell';
+        btn.textContent = i + 1;
+        btn.addEventListener('click', () => onPick(i, btn));
+        grid.appendChild(btn);
+        cells.push(btn);
+      }
+    }
+
+    function randomAssumptions() {
+      const choices = new Set();
+      while (choices.size < 3) {
+        choices.add(Math.floor(Math.random() * 9));
+      }
+      return choices;
+    }
+
+    function onPick(idx, el) {
+      if (gameOver) return;
+      gameOver = true;
+
+      assumed.forEach(i => cells[i].classList.add('reveal'));
+
+      if (assumed.has(idx)) {
+        el.classList.add('win');
+        message.textContent = "🎉 You WIN!";
+        startConfetti();
+      } else {
+        el.classList.add('lose');
+        message.textContent = "❌ You LOSE! Better luck next time.";
+      }
+
+      cells.forEach(c => c.classList.add('disabled'));
+      resetBtn.style.display = 'inline-block';
+    }
+
+    function resetGame() {
+      gameOver = false;
+      message.textContent = "Pick a box — game ends after one click.";
+      assumed = randomAssumptions();
+      resetBtn.style.display = 'none';
+      confetti = [];
+      ctx.clearRect(0, 0, W, H);
+      createCells();
+    }
+
+    function startConfetti() {
+      confetti = [];
+      for (let i = 0; i < 150; i++) {
+        confetti.push({
+          x: Math.random() * W,
+          y: Math.random() * H - H,
+          r: Math.random() * 6 + 4,
+          d: Math.random() * Math.PI * 2,
+          color: `hsl(${Math.random() * 360}, 100%, 50%)`,
+          tilt: Math.random() * 10 - 10
+        });
+      }
+      animateConfetti();
+    }
+
+    function animateConfetti() {
+      ctx.clearRect(0, 0, W, H);
+      confetti.forEach(p => {
+        ctx.beginPath();
+        ctx.fillStyle = p.color;
+        ctx.ellipse(p.x, p.y, p.r, p.r / 2, p.d, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      updateConfetti();
+      if (confetti.length > 0) {
+        requestAnimationFrame(animateConfetti);
+      }
+    }
+
+    function updateConfetti() {
+      for (let i = confetti.length - 1; i >= 0; i--) {
+        let p = confetti[i];
+        p.y += Math.cos(p.d) + 2;
+        p.x += Math.sin(p.d);
+        if (p.y > H) {
+          confetti.splice(i, 1);
+        }
+      }
+    }
+
+    // Start game on load
+    resetGame();
+
+    // Reset handler
+    resetBtn.addEventListener('click', resetGame);
+  </script>
+</body>
+</html>
